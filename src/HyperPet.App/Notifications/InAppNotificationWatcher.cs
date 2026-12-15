@@ -23,10 +23,13 @@ public sealed class InAppNotificationWatcher : IDisposable
     private const long WS_EX_TOOLWINDOW = 0x00000080;
     private const long WS_EX_NOACTIVATE = 0x08000000;
 
+    // Limits in logical (96 DPI) pixels. GetWindowRect reports physical pixels
+    // because HyperPet is per-monitor DPI aware, so a popup on a 150%/200%
+    // display would otherwise look too big and be skipped.
     private const int MinPopupWidth = 180;
     private const int MinPopupHeight = 48;
     private const int MaxPopupWidth = 700;
-    private const int MaxPopupHeight = 260;
+    private const int MaxPopupHeight = 480;
     private const int MaxTextNodes = 64;
 
     // Tooltip / popup-menu / fly-out window classes that masquerade as small
@@ -224,9 +227,9 @@ public sealed class InAppNotificationWatcher : IDisposable
                 // app name out as junk.
                 string appName = isSelfProc ? "Sim" : processName;
 
-                var (title, body) = ExtractText(hwnd, appName);
+                var (title, body, contentKey) = ExtractText(hwnd, appName);
                 if (!_running || _scanGeneration != Volatile.Read(ref _generation)) return true;
-                string? sourceId = _occurrences.Observe(hwnd, title, body);
+                string? sourceId = _occurrences.Observe(hwnd, title, body, contentKey);
                 if (sourceId is not null) EmitFor(hwnd, processName, appName, title, body, sourceId);
                 return true;
             }, IntPtr.Zero);
@@ -284,14 +287,7 @@ public sealed class InAppNotificationWatcher : IDisposable
             return false;
         }
 
-        int width = rect.Right - rect.Left;
-        int height = rect.Bottom - rect.Top;
-        if (width < MinPopupWidth || height < MinPopupHeight)
-        {
-            return false;
-        }
-
-        if (width > MaxPopupWidth || height > MaxPopupHeight)
+        if (!IsPopupSize(rect.Right - rect.Left, rect.Bottom - rect.Top, GetWindowDpiSafe(hwnd)))
         {
             return false;
         }
@@ -327,6 +323,27 @@ public sealed class InAppNotificationWatcher : IDisposable
         bool isTopmost = (exStyle & WS_EX_TOPMOST) != 0;
         bool isNoActivate = (exStyle & WS_EX_NOACTIVATE) != 0;
         return isTopmost || isNoActivate || hasToolWindow;
+    }
+
+    internal static bool IsPopupSize(int physicalWidth, int physicalHeight, uint dpi)
+    {
+        double scale = dpi > 0 ? dpi / 96.0 : 1.0;
+        double width = physicalWidth / scale;
+        double height = physicalHeight / scale;
+        return width >= MinPopupWidth && height >= MinPopupHeight
+            && width <= MaxPopupWidth && height <= MaxPopupHeight;
+    }
+
+    private static uint GetWindowDpiSafe(IntPtr hwnd)
+    {
+        try
+        {
+            return GetDpiForWindow(hwnd);
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return 96;
+        }
     }
 
     private static bool IsTooltipLikeClass(string className)
@@ -405,14 +422,14 @@ public sealed class InAppNotificationWatcher : IDisposable
         "CicMarshalWnd",
     };
 
-    private static (string title, string body) ExtractText(IntPtr hwnd, string appName)
+    private static (string title, string body, string contentKey) ExtractText(IntPtr hwnd, string appName)
     {
         try
         {
             AutomationElement? root = AutomationElement.FromHandle(hwnd);
             if (root is null)
             {
-                return (string.Empty, string.Empty);
+                return (string.Empty, string.Empty, string.Empty);
             }
 
             var texts = new List<string>();
@@ -428,20 +445,22 @@ public sealed class InAppNotificationWatcher : IDisposable
                 .Where(t => !JunkAutomationNames.Contains(t))
                 .Where(t => !string.Equals(t, appName, StringComparison.OrdinalIgnoreCase))
                 .Distinct(StringComparer.Ordinal)
-                .Take(2)
                 .ToList();
 
             string title = deduped.ElementAtOrDefault(0) ?? string.Empty;
             string body = deduped.ElementAtOrDefault(1) ?? string.Empty;
-            return (title, body);
+            // All readable text, so a reused popup whose sender line stays the
+            // same but whose message changes still counts as new.
+            string contentKey = string.Join("\u001F", deduped);
+            return (title, body, contentKey);
         }
         catch (ElementNotAvailableException)
         {
-            return (string.Empty, string.Empty);
+            return (string.Empty, string.Empty, string.Empty);
         }
         catch (Exception)
         {
-            return (string.Empty, string.Empty);
+            return (string.Empty, string.Empty, string.Empty);
         }
     }
 
@@ -512,6 +531,9 @@ public sealed class InAppNotificationWatcher : IDisposable
     private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder lpClassName, int nMaxCount);
 
     private const uint GA_ROOTOWNER = 3;
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetAncestor(IntPtr hwnd, uint gaFlags);

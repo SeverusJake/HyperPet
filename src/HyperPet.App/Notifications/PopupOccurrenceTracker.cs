@@ -6,13 +6,22 @@ internal sealed class PopupOccurrenceTracker
     // still reported once, without content, rather than silently dropped.
     internal const int EmptyScansBeforeFallback = 2;
 
-    private static readonly (string Title, string Body) Unreadable = (string.Empty, string.Empty);
-    private readonly Dictionary<IntPtr, (string Title, string Body)> _content = new();
+    // Sentinel stored for a popup reported without readable text. Real content
+    // keys never start with a NUL character.
+    private const string Unreadable = "\0unreadable";
+    private readonly Dictionary<IntPtr, string> _content = new();
     private readonly Dictionary<IntPtr, int> _emptyScans = new();
     private readonly string _session = Guid.NewGuid().ToString("N");
     private long _sequence;
 
-    public string? Observe(IntPtr handle, string title, string body)
+    /// <summary>
+    /// Records what a popup window shows now and returns a new source id when
+    /// that is a new occurrence. <paramref name="contentKey"/> should cover all
+    /// readable text of the popup: apps such as Zalo reuse one window and keep
+    /// the sender line while the message text changes, so comparing only the
+    /// title and body would drop the second message.
+    /// </summary>
+    public string? Observe(IntPtr handle, string title, string body, string? contentKey = null)
     {
         bool known = _content.TryGetValue(handle, out var previous);
         if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(body))
@@ -26,7 +35,7 @@ internal sealed class PopupOccurrenceTracker
         }
 
         _emptyScans.Remove(handle);
-        var current = (title, body);
+        string current = contentKey ?? title + "\u001F" + body;
         if (known && previous == current) return null;
         _content[handle] = current;
         // Text that becomes readable after the fallback belongs to the popup
