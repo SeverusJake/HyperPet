@@ -672,7 +672,7 @@ public partial class SettingsWindow : Window
     {
         if (_committing || _closed) return false;
         foreach (var (box, minimum, maximum) in new[] {
-            (AlertDurationTextBox, 1, 600), (WindowsPollIntervalTextBox, 5, 600),
+            (AlertDurationTextBox, 1, 600), (WindowsPollIntervalTextBox, 1, 600),
             (InAppPollIntervalTextBox, 1, 60), (PetSizeTextBox, 1, 10), (RunningSpeedTextBox, 1, 20) })
         {
             if (!int.TryParse(box.Text, out int number) || number < minimum || number > maximum)

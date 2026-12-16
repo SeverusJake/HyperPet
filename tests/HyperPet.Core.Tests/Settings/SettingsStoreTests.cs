@@ -8,6 +8,26 @@ public sealed class SettingsStoreTests : IDisposable
 {
     private readonly List<string> _tempDirectories = [];
 
+    [Theory]
+    [InlineData(30, 4, 2, 1)]   // old defaults move to the faster new defaults
+    [InlineData(60, 3, 60, 3)]  // values the user picked are kept
+    public async Task LoadAsync_OldSettingsFile_MovesOnlyOldDefaultIntervals(int windows, int inApp, int expectedWindows, int expectedInApp)
+    {
+        var directory = CreateTempDirectory();
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(Path.Combine(directory, "settings.json"),
+            $"{{\"WindowsNotificationPollIntervalSeconds\": {windows}, \"InAppNotificationPollIntervalSeconds\": {inApp}}}");
+
+        var settings = await new SettingsStore(directory).LoadAsync();
+        Assert.Equal(expectedWindows, settings.WindowsNotificationPollIntervalSeconds);
+        Assert.Equal(expectedInApp, settings.InAppNotificationPollIntervalSeconds);
+
+        // Migrated once: a later 30 chosen by the user is not changed again.
+        settings.WindowsNotificationPollIntervalSeconds = 30;
+        await new SettingsStore(directory).SaveAsync(settings);
+        Assert.Equal(30, (await new SettingsStore(directory).LoadAsync()).WindowsNotificationPollIntervalSeconds);
+    }
+
     [Fact]
     public async Task LoadAsync_WhenFileMissing_ReturnsDefaultsAndCreatesFile()
     {
@@ -26,7 +46,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(string.Empty, settings.PreferredMonitorId);
         Assert.True(settings.ReactToWindowsNotifications);
         Assert.True(settings.ReactToInAppNotifications);
-        Assert.Equal(30, settings.WindowsNotificationPollIntervalSeconds);
+        Assert.Equal(2, settings.WindowsNotificationPollIntervalSeconds);
         Assert.Equal(1, settings.InAppNotificationPollIntervalSeconds);
         Assert.True(settings.OpenAppOnBubbleClick);
         Assert.False(settings.AutoUpdate);

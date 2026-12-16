@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using HyperPet.App.Pets.Roaming;
 using HyperPet.App.Pets;
+using HyperPet.Core.Notifications;
 using HyperPet.Core.Settings;
 using HyperPet.App.ViewModels;
 using HyperPet.Core.Pet;
@@ -100,7 +101,8 @@ public partial class MainWindow : Window
         Func<Task<IReadOnlyList<PetCatalogEntry>>>? rediscoverPets = null,
         Action? requestShutdown = null,
         Func<IReadOnlyList<DesktopMonitor>>? monitorProvider = null, bool canManageStartup = true,
-        Func<CancellationToken, Task>? scanInAppNow = null)
+        Func<CancellationToken, Task>? scanInAppNow = null,
+        NotificationHistoryStore? historyStore = null)
     {
         _settings = settings;
         _applyStartupSetting = applyStartupSetting;
@@ -122,6 +124,7 @@ public partial class MainWindow : Window
         _userPetsRoot = userPetsRoot ?? string.Empty;
         _rediscoverPets = rediscoverPets;
         _scanInAppNow = scanInAppNow;
+        _historyStore = historyStore;
 
         InitializeComponent();
         InitializeNotificationWindow();
@@ -134,6 +137,7 @@ public partial class MainWindow : Window
         _quietHoursTimer.Tick += (_, _) => { if (!CanShowAlerts() && _alertActive) DismissAlert(); };
         _notificationInbox.Changed += OnInboxChanged;
         OnInboxChanged(this, EventArgs.Empty);
+        RestoreNotificationHistory();
         _tuckAwayTimer.Tick += (_, _) => FinishTuckAway();
         Closed += (_, _) =>
         {
@@ -145,6 +149,8 @@ public partial class MainWindow : Window
             StopMonitorTracking();
             _historyWindow?.Close();
             _notificationInbox.Changed -= OnInboxChanged;
+            // Keep the saved history: stop saving before the in-memory copy is cleared.
+            StopSavingNotificationHistory();
             _notificationInbox.Clear();
             _notificationInbox.ClearHistory();
             StopBehaviorTimers();

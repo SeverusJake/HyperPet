@@ -50,7 +50,7 @@ public sealed class HyperPetSettings
     public bool ReactToInAppNotifications { get; set; } = true;
 
     /// <summary>Poll interval (seconds) for the Windows Action Center pipeline.</summary>
-    public int WindowsNotificationPollIntervalSeconds { get; set; } = 30;
+    public int WindowsNotificationPollIntervalSeconds { get; set; } = 2;
 
     /// <summary>Poll interval (seconds) for the in-app popup watcher.</summary>
     public int InAppNotificationPollIntervalSeconds { get; set; } = 1;
@@ -108,5 +108,13 @@ public sealed class HyperPetSettings
     /// </summary>
     public Dictionary<string, Dictionary<string, PlayMode>> StatePlayModeOverrides { get; set; } = new();
 
-    public static HyperPetSettings CreateDefault() => new();
+    /// <summary>
+    /// Version of the saved settings layout. Files written before revisions
+    /// existed load as 0 and get one-time migrations in <see cref="SettingsStore"/>.
+    /// </summary>
+    public int SettingsRevision { get; set; }
+
+    public const int CurrentSettingsRevision = 1;
+
+    public static HyperPetSettings CreateDefault() => new() { SettingsRevision = CurrentSettingsRevision };
 }

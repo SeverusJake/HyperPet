@@ -18,6 +18,7 @@ public partial class HistoryWindow : Window
         _replay = replay;
         InitializeComponent();
         HistoryListBox.ItemsSource = _entries;
+        _inbox.PruneExpiredHistory();
         _inbox.Changed += OnInboxChanged;
         Closed += (_, _) => _inbox.Changed -= OnInboxChanged;
         RefreshHistory();
@@ -33,7 +34,7 @@ public partial class HistoryWindow : Window
         HistoryListBox.SelectedItem = _entries.FirstOrDefault(entry => entry.Id == selectedId) ?? _entries.FirstOrDefault();
         ClearHistoryButton.IsEnabled = _entries.Count > 0;
         ReplayButton.IsEnabled = HistoryListBox.SelectedItem is not null;
-        HistoryStatusText.Text = _entries.Count == 0 ? "No notifications in this session." : $"{_entries.Count} notifications";
+        HistoryStatusText.Text = _entries.Count == 0 ? "No notifications in the last 24 hours." : $"{_entries.Count} notifications";
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)

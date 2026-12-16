@@ -8,7 +8,7 @@
             <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock Text="Last 50 notifications from this session. History is cleared when the app closes."
+        <TextBlock Text="Notifications from the last 24 hours. History is kept on this computer after HyperPet closes."
                    TextWrapping="Wrap" Margin="0,0,0,10" />
         <ListBox x:Name="HistoryListBox" Grid.Row="1" HorizontalContentAlignment="Stretch"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnSelectionChanged">
@@ -21,6 +21,17 @@
                             <TextBlock FontWeight="SemiBold" Text="{Binding Alert.AppName}" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                         <TextBlock Text="{Binding Alert.Title}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding BodyPreview}" Foreground="#555" TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding BodyPreview}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>

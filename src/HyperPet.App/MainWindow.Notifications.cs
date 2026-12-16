@@ -10,6 +10,28 @@ public partial class MainWindow
 {
     private readonly NotificationInbox _notificationInbox = new();
     private HistoryWindow? _historyWindow;
+    private NotificationHistoryStore? _historyStore;
+
+    private void RestoreNotificationHistory()
+    {
+        if (_historyStore is null) return;
+        try { _notificationInbox.RestoreHistory(_historyStore.Load()); }
+        catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException)
+        {
+            // Start with empty history; the saved file is left as it is.
+        }
+        _notificationInbox.HistoryChanged += OnNotificationHistoryChanged;
+    }
+
+    private void OnNotificationHistoryChanged(object? sender, EventArgs e) =>
+        _historyStore?.SaveLater(_notificationInbox.History.ToArray());
+
+    private void StopSavingNotificationHistory()
+    {
+        if (_historyStore is null) return;
+        _notificationInbox.HistoryChanged -= OnNotificationHistoryChanged;
+        _historyStore.Flush();
+    }
 
     public void ShowAlert(PetAlert alert) => QueueAlert(alert, recordHistory: true);
     internal bool TryShowAlert(PetAlert alert) => QueueAlert(alert, recordHistory: true);

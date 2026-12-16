@@ -39,7 +39,7 @@ public partial class App : Application
     private SetupWindow? _setupWindow;
     private INotificationListener? _notificationListener;
     private InAppNotificationWatcher? _inAppWatcher;
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
     private HyperPetLogger? _logger;
     private IReadOnlyList<PetCatalogEntry> _petCatalog = Array.Empty<PetCatalogEntry>();
     private string _builtinPetsRoot = string.Empty;
@@ -178,7 +178,8 @@ public partial class App : Application
             _userPetsRoot,
             () => PetCatalog.DiscoverAsync(_builtinPetsRoot, _userPetsRoot),
             canManageStartup: _canApplyStartup && _launchContext.CanManageStartup,
-            scanInAppNow: token => _inAppWatcher?.ScanNowAsync(token) ?? Task.CompletedTask);
+            scanInAppNow: token => _inAppWatcher?.ScanNowAsync(token) ?? Task.CompletedTask,
+            historyStore: CreateHistoryStore(settingsDirectory));
         _mainWindow.Show();
 
         _trayIcon = new TrayIcon(
@@ -441,7 +442,7 @@ public partial class App : Application
         // Slow poll as fallback: catches notifications that arrived before
         // subscription and resyncs if NotificationChanged event is unsupported
         // (e.g., unpackaged desktop without background task registration).
-        _steadyPollInterval = TimeSpan.FromSeconds(Math.Max(5, settings.WindowsNotificationPollIntervalSeconds));
+        _steadyPollInterval = TimeSpan.FromSeconds(Math.Max(1, settings.WindowsNotificationPollIntervalSeconds));
         _monitorTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
             Interval = _steadyPollInterval
@@ -578,6 +579,13 @@ public partial class App : Application
         _startupService.SetEnabled(enabled, executablePath);
     }
 
+    private NotificationHistoryStore CreateHistoryStore(string directory)
+    {
+        var store = new NotificationHistoryStore(directory);
+        store.SaveFailed += exception => _logger?.Warn("Could not save notification history", exception);
+        return store;
+    }
+
     private TimeSpan _steadyPollInterval = PollInterval;
     private bool _pollSoonPending;
 
@@ -588,7 +596,7 @@ public partial class App : Application
             return;
         }
 
-        var winInterval = TimeSpan.FromSeconds(Math.Max(5, _settings.WindowsNotificationPollIntervalSeconds));
+        var winInterval = TimeSpan.FromSeconds(Math.Max(1, _settings.WindowsNotificationPollIntervalSeconds));
         SetPollInterval(winInterval);
         _mainWindow?.ConfigureDebugPolling(winInterval);
 

@@ -51,7 +51,7 @@ public static class SettingsWindowSettingsApplier
         settings.OpenAppOnBubbleClick = openAppOnBubbleClick;
         settings.ReactToWindowsNotifications = reactToWindowsNotifications;
         settings.ReactToInAppNotifications = reactToInAppNotifications;
-        settings.WindowsNotificationPollIntervalSeconds = Math.Clamp(windowsPollIntervalSeconds, 5, 600);
+        settings.WindowsNotificationPollIntervalSeconds = Math.Clamp(windowsPollIntervalSeconds, 1, 600);
         settings.InAppNotificationPollIntervalSeconds = Math.Clamp(inAppPollIntervalSeconds, 1, 60);
         settings.PetSize = Math.Clamp(petSize, 1, 10);
         settings.RunningSpeed = Math.Clamp(runningSpeed, 1, 20);

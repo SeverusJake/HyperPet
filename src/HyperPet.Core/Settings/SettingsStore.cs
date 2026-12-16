@@ -35,7 +35,11 @@ public sealed class SettingsStore
             await using var stream = File.OpenRead(_settingsPath);
             var settings = await JsonSerializer.DeserializeAsync<HyperPetSettings>(stream, JsonOptions).ConfigureAwait(false)
                 ?? HyperPetSettings.CreateDefault();
-            return Sanitize(settings);
+            await stream.DisposeAsync().ConfigureAwait(false);
+            bool migrated = Migrate(settings);
+            var sanitized = Sanitize(settings);
+            if (migrated) await SaveAsync(sanitized).ConfigureAwait(false);
+            return sanitized;
         }
         catch (JsonException)
         {
@@ -104,6 +108,19 @@ public sealed class SettingsStore
         return result;
     }
 
+    /// <summary>One-time changes for files saved by older versions.</summary>
+    private static bool Migrate(HyperPetSettings settings)
+    {
+        if (settings.SettingsRevision >= HyperPetSettings.CurrentSettingsRevision) return false;
+        // Revision 1: Windows toasts are polled (unpackaged apps get no change
+        // event), so 30s missed toasts that the sender cleared quickly. Move
+        // only the old default values; a value the user picked stays.
+        if (settings.WindowsNotificationPollIntervalSeconds == 30) settings.WindowsNotificationPollIntervalSeconds = 2;
+        if (settings.InAppNotificationPollIntervalSeconds == 4) settings.InAppNotificationPollIntervalSeconds = 1;
+        settings.SettingsRevision = HyperPetSettings.CurrentSettingsRevision;
+        return true;
+    }
+
     private static HyperPetSettings Sanitize(HyperPetSettings settings)
     {
         return new HyperPetSettings
@@ -127,7 +144,7 @@ public sealed class SettingsStore
             OpenAppOnBubbleClick = settings.OpenAppOnBubbleClick,
             ReactToWindowsNotifications = settings.ReactToWindowsNotifications,
             ReactToInAppNotifications = settings.ReactToInAppNotifications,
-            WindowsNotificationPollIntervalSeconds = Math.Clamp(settings.WindowsNotificationPollIntervalSeconds, 5, 600),
+            WindowsNotificationPollIntervalSeconds = Math.Clamp(settings.WindowsNotificationPollIntervalSeconds, 1, 600),
             InAppNotificationPollIntervalSeconds = Math.Clamp(settings.InAppNotificationPollIntervalSeconds, 1, 60),
             DebugMode = settings.DebugMode,
             AutoUpdate = settings.AutoUpdate,
@@ -141,7 +158,8 @@ public sealed class SettingsStore
             MessagingApps = SanitizeMessagingApps(settings.MessagingApps),
             WatchedInAppProcesses = settings.WatchedInAppProcesses?.ToList() ?? new List<string> { "Zalo" },
             StateSpeedOverrides = CleanOverrides(settings.StateSpeedOverrides, fps => fps is >= 1 and <= 60),
-            StatePlayModeOverrides = CleanOverrides(settings.StatePlayModeOverrides, mode => Enum.IsDefined(mode))
+            StatePlayModeOverrides = CleanOverrides(settings.StatePlayModeOverrides, mode => Enum.IsDefined(mode)),
+            SettingsRevision = HyperPetSettings.CurrentSettingsRevision
         };
     }
 

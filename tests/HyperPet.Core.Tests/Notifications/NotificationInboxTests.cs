@@ -81,16 +81,16 @@ public sealed class NotificationInboxTests
     }
 
     [Fact]
-    public void Enqueue_DefaultHistoryLimit_KeepsNewestFifty()
+    public void Enqueue_DefaultHistoryLimit_KeepsNewestFiveHundred()
     {
         var inbox = new NotificationInbox();
-        for (var i = 0; i <= 50; i++)
+        for (var i = 0; i <= 500; i++)
         {
             inbox.Enqueue(Alert(i.ToString()));
         }
 
-        Assert.Equal(50, inbox.History.Count);
-        Assert.Equal("50", inbox.History[0].Alert.Title);
+        Assert.Equal(500, inbox.History.Count);
+        Assert.Equal("500", inbox.History[0].Alert.Title);
         Assert.Equal("1", inbox.History[^1].Alert.Title);
     }
 
@@ -153,7 +153,7 @@ public sealed class NotificationInboxTests
         {
             Assert.True(list.IsReadOnly);
             Assert.Throws<NotSupportedException>(() => list.Clear());
-            Assert.Throws<NotSupportedException>(() => list[0] = new NotificationHistoryEntry(Guid.NewGuid(), Alert("replacement")));
+            Assert.Throws<NotSupportedException>(() => list[0] = new NotificationHistoryEntry(Guid.NewGuid(), Alert("replacement"), DateTimeOffset.UtcNow));
         }
 
         Assert.Equal("first", Assert.Single(inbox.History).Alert.Title);
