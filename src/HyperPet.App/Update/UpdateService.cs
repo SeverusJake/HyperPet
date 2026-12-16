@@ -49,10 +49,11 @@ public sealed class UpdateService
     /// Downloads the update then applies it and restarts the app. Does not
     /// return on success (the process is replaced).
     /// </summary>
-    public async Task DownloadAndApplyAsync(UpdateInfo info, Action<int>? progress = null)
+    public async Task DownloadAndApplyAsync(UpdateInfo info, Action<int>? progress = null, Action? beforeApply = null)
     {
         _logger?.Info($"UpdateService: downloading update to v{info.TargetFullRelease.Version}");
         await _manager.DownloadUpdatesAsync(info, progress);
+        beforeApply?.Invoke();
         _logger?.Info("UpdateService: applying update and restarting");
         _manager.ApplyUpdatesAndRestart(info);
     }

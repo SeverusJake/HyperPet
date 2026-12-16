@@ -401,6 +401,13 @@
                                TextWrapping="Wrap"
                                Foreground="#444" />
 
+                    <ProgressBar x:Name="UpdateProgressBar"
+                                 Margin="0,8,0,0"
+                                 Height="12"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Visibility="Collapsed" />
+
                     <TextBlock Margin="0,20,0,0"
                                Foreground="#666"
                                TextWrapping="Wrap"

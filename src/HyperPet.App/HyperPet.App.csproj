@@ -14,7 +14,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- WPF owns startup and DPI; WinForms is used only for native helpers/tray. -->
     <NoWarn>$(NoWarn);WFAC010;WFO0003</NoWarn>
-    <Version>0.8.0</Version>
+    <Version>0.8.1</Version>
     <!-- Precompile app code at publish so the first Settings/History window opens without waiting for JIT. -->
     <PublishReadyToRun>true</PublishReadyToRun>
 

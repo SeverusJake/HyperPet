@@ -32,7 +32,7 @@ public partial class SettingsWindow : Window
     private IReadOnlyDictionary<string, int>? _originalStateFps;
     private IReadOnlyDictionary<string, PlayMode>? _originalStatePlayMode;
     private readonly UpdateService? _updateService;
-    private readonly Func<UpdateInfo, Task>? _promptAndApply;
+    private readonly Func<UpdateInfo, Action<int>?, Task>? _promptAndApply;
     private IReadOnlyList<PetCatalogEntry> _petCatalog;
     private string _originalSelectedPet;
     private readonly Func<string, CancellationToken, Task<PreparedPetReload?>>? _preparePet;
@@ -78,7 +78,7 @@ public partial class SettingsWindow : Window
         IReadOnlyDictionary<string, int>? originalStateFps = null,
         IReadOnlyDictionary<string, PlayMode>? originalStatePlayMode = null,
         UpdateService? updateService = null,
-        Func<UpdateInfo, Task>? promptAndApply = null,
+        Func<UpdateInfo, Action<int>?, Task>? promptAndApply = null,
         IReadOnlyList<PetCatalogEntry>? petCatalog = null,
         string? userPetsRoot = null,
         Func<Task<IReadOnlyList<PetCatalogEntry>>>? rediscoverPets = null, bool canManageStartup = true,
@@ -547,7 +547,7 @@ public partial class SettingsWindow : Window
                 UpdateStatusText.Text = $"Update available: v{v}";
                 if (_promptAndApply is not null)
                 {
-                    await _promptAndApply(info);
+                    await _promptAndApply(info, percent => ShowUpdateProgress(v, percent));
                 }
             }
         }
@@ -558,7 +558,18 @@ public partial class SettingsWindow : Window
         finally
         {
             CheckUpdateButton.IsEnabled = true;
+            // Reached only when the update was declined or failed (success restarts).
+            UpdateProgressBar.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private void ShowUpdateProgress(string version, int percent)
+    {
+        int value = UpdateProgressText.Clamp(percent);
+        UpdateStatusText.Text = UpdateProgressText.Format(version, value);
+        UpdateProgressBar.Visibility = Visibility.Visible;
+        UpdateProgressBar.IsIndeterminate = value >= 100;
+        UpdateProgressBar.Value = value;
     }
 
     internal void SynchronizeDebugMode()

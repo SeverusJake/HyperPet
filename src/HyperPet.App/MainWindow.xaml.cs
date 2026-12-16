@@ -1165,7 +1165,9 @@ public partial class MainWindow : Window
     /// launch auto-check and the About tab's manual check. Returns only if
     /// the user declines or the update fails (success restarts the process).
     /// </summary>
-    public async Task PromptAndApplyUpdateAsync(UpdateInfo info)
+    /// <param name="onProgress">Receives download percent (0-100) on the UI
+    /// thread. When null, a small progress window shows it instead.</param>
+    public async Task PromptAndApplyUpdateAsync(UpdateInfo info, Action<int>? onProgress = null)
     {
         if (_updateService is null)
         {
@@ -1185,13 +1187,27 @@ public partial class MainWindow : Window
             return;
         }
 
+        UpdateProgressWindow? progressWindow = null;
+        if (onProgress is null)
+        {
+            progressWindow = new UpdateProgressWindow(newVersion) { Topmost = true };
+            progressWindow.Show();
+            onProgress = progressWindow.Report;
+        }
+
+        // Velopack reports from a background thread; Progress<T> posts back
+        // to this (UI) thread.
+        var progress = new Progress<int>(onProgress);
         try
         {
-            await _updateService.DownloadAndApplyAsync(info);
+            onProgress(0);
+            await _updateService.DownloadAndApplyAsync(info, percent => ((IProgress<int>)progress).Report(percent),
+                beforeApply: () => onProgress(100));
             // ApplyUpdatesAndRestart replaces the process; code below won't run.
         }
         catch (Exception exception)
         {
+            progressWindow?.Close();
             MessageBox.Show(
                 this,
                 $"The update could not be installed.\n\n{exception.Message}",
